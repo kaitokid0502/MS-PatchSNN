@@ -43,11 +43,3 @@ graph TD
     L --> M["RevIN Denormalization"]
     M --> N["Forecast Output Ŷ (B, H, C)"]
 
-### Verified Benchmark on Raspberry Pi 4 (ARM Cortex-A72, 64-bit OS, Batch=1, H=720)
-| Metric | Measured Value | Notes |
-| :--- | :---: | :--- |
-| **ONNX Model Size** | `759.2 KB` | FP32, zero PyTorch/snnTorch runtime dependency |
-| **Model RAM Overhead** | `11.18 MB` | Total process RSS: `56.12 MB` |
-| **Mean Inference Latency** | `1.106 ms` | Averaged over 500 runs (`shape: [1, 96, 7] -> [1, 720, 7]`) |
-| **P99 Tail Latency** | `1.240 ms` | Jitter `< 0.14 ms`, deterministic real-time execution |
-| **Throughput** | `904.0 samples/s` | Suitable for multi-channel high-frequency IoT telemetry |
