@@ -1,22 +1,25 @@
-# MS-PatchSNN: Resolving the Time-Step Scaling Paradox in Spiking Neural Networks for Long-Term Time-Series Forecasting (MS-PatchSNN: Giải quyết nghịch lý quy mô bước thời gian trong mạng thần kinh xung (Spiking Neural Networks) phục vụ dự báo chuỗi thời gian dài hạn)
+# MS-PatchSNN: Resolving the Time-Step Scaling Paradox in Spiking Neural Networks for Long-Term Time-Series Forecasting
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
 [![ONNX Runtime](https://img.shields.io/badge/Edge%20Deployment-ONNX%20Runtime-green.svg)](https://onnxruntime.ai/)
+[![Hardware Verified](https://img.shields.io/badge/Raspberry%20Pi%204-1.106%20ms%20Latency-red.svg)](https://www.raspberrypi.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Đây là bản triển khai chính thức trên PyTorch và dành cho thiết bị biên (edge-deployment) của **MS-PatchSNN** (*Multi-Scale Patching Spiking Neural Network*) — một kiến ​​trúc gọn nhẹ, tương thích với các hệ thống mô phỏng thần kinh (neuromorphic). Kiến trúc này được thiết kế để giải quyết **Nghịch lý quy mô bước thời gian (Time-Step Scaling Paradox - TSP)** trong bài toán dự báo chuỗi thời gian dài hạn (Long-Term Time-Series Forecasting - LTSF), đồng thời cho phép thực hiện suy luận (inference) với độ trễ dưới một mili giây trên các thiết bị biên có tài nguyên hạn chế (ví dụ: Raspberry Pi 4).
+Official PyTorch and Edge-Deployment implementation of **MS-PatchSNN** (*Multi-Scale Patching Spiking Neural Network*), a lightweight, neuromorphic-friendly architecture designed to resolve the **Time-Step Scaling Paradox (TSP)** in Long-Term Time-Series Forecasting (LTSF) while enabling sub-2ms real-time inference on resource-constrained edge hardware (**Raspberry Pi 4**).
 
 ---
 
-## 🔬 Các kết quả nghiên cứu chính: Nghịch lý quy mô bước thời gian (TSP)
+## 🔬 Key Research Findings: The Time-Step Scaling Paradox (TSP)
 
-Trong các mạng thần kinh xung (SNN) truyền thống được áp dụng cho bài toán dự báo chuỗi thời gian dài hạn (LTSF), việc kéo dài các bước thời gian mô phỏng 'T' nhằm nắm bắt các phụ thuộc trong khoảng thời gian dài lại dẫn đến kết quả trái ngược: nó làm **giảm độ chính xác dự báo** khi vượt qua một ngưỡng nhất định, đồng thời làm tăng tuyến tính mức tiêu thụ năng lượng tại các khớp thần kinh (synapse) và độ trễ trong quá trình huấn luyện:
+In conventional SNNs applied to LTSF, extending the simulation time-steps $T$ to capture long-horizon dependencies paradoxically **degrades forecasting accuracy** beyond a critical threshold ($T=16 \rightarrow 32$ on `ETTh1`, $H=720$, where MSE rebounds from `0.5323` to `0.5443`) while linearly inflating synaptic energy consumption and training latency (`16.3s` $\rightarrow$ `269.8s`).
 
-1. **Sự bùng nổ của gradient thay thế (Surrogate Gradient) tích lũy:** Quá trình lan truyền ngược qua thời gian (BPTT) trên một khoảng T lớn dẫn đến sự tích lũy các giá trị xấp xỉ gradient thay thế ($\Psi'$), làm tăng chuẩn L2 của gradient tại bộ mã hóa (encoder) lên gấp **44,2 lần** (từ `0,071` tại T=1 lên `3,145` tại T=32), từ đó gây mất ổn định cho quá trình hội tụ.
-2. **Sự trôi dạt biểu diễn theo thời gian (Temporal Representation Drift):** Các chu kỳ tích lũy-rò rỉ-thiết lập lại (integrate-leak-reset) lặp đi lặp lại gây ra sự trôi dạt pha trong trạng thái màng tế bào, làm giảm độ tương đồng cosin giữa các chuỗi xung tại thời điểm bắt đầu (S[0]) và thời điểm kết thúc (S[T-1]) từ `0,436` (T=2) xuống còn `0,254` (T=32).
+Through empirical diagnostics, we isolate two underlying mathematical mechanisms driving TSP:
+1. **Accumulated Surrogate Gradient Explosion:** Backpropagation Through Time (BPTT) across large $T$ accumulates surrogate gradient approximations ($\Psi'$), inflating the encoder L2 gradient norm by **44.2×** (from `0.07105` at $T=1$ to `3.14515` at $T=32$) and destabilizing optimization convergence.
+2. **Temporal Representation Drift:** Repeated integrate-leak-reset cycles cause membrane state phase drift, reducing cosine similarity between initial ($S[0]$) and terminal ($S[T-1]$) spike trains from `0.4364` ($T=2$) to `0.2536` ($T=32$).
 
-**MS-PatchSNN** giải quyết vấn đề này bằng cách tách biệt độ dài chuỗi thời gian (L) khỏi các bước mô phỏng xung (T), qua đó đạt được độ chính xác tối ưu tại **T = 4** mà không làm suy giảm hiệu suất ngay cả khi tăng T lên đến 32.
+**MS-PatchSNN** resolves TSP by decoupling sequence horizon length ($L$) from spiking simulation steps ($T$), achieving peak forecasting accuracy at **$T = 4$** (`MSE = 0.4772` on `ETTh1`, $H=720$) with virtually zero performance degradation up to $T = 32$ (`TSP_Gap = +0.0033`).
+
 ---
 
 ## 🏗️ Model Architecture
@@ -42,4 +45,3 @@ graph TD
     D2 --> L
     L --> M["RevIN Denormalization"]
     M --> N["Forecast Output Ŷ (B, H, C)"]
-
